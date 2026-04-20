@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-
-const API = "http://localhost:8000";
+import { loginUser } from "../api";
 
 export default function Login() {
     const navigate = useNavigate();
@@ -15,21 +14,10 @@ export default function Login() {
         setError("");
         setLoading(true);
         try {
-            const res = await fetch(`${API}/login`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email, password }),
-            });
-            const data = await res.json();
-            if (!res.ok) {
-                setError(data.detail || "Login failed");
-            } else {
-                localStorage.setItem("token", data.access_token);
-                localStorage.setItem("username", data.username);
-                navigate("/dashboard");
-            }
-        } catch {
-            setError("Unable to connect to server");
+            await loginUser(email, password);
+            navigate("/dashboard");
+        } catch (err) {
+            setError(err.message || "Unable to connect to server");
         } finally {
             setLoading(false);
         }
@@ -37,18 +25,25 @@ export default function Login() {
 
     return (
         <div className="auth-page">
+            <div className="animated-bg">
+                <div className="orb"></div>
+                <div className="orb"></div>
+                <div className="orb"></div>
+            </div>
+
             <div className="auth-card">
                 <span className="auth-logo">🐎</span>
                 <h1 className="auth-title">Welcome back</h1>
-                <p className="auth-subtitle">Sign in to Horse Survival Monitor</p>
+                <p className="auth-subtitle">Sign in to EquiWatch Management System</p>
 
-                {error && <div className="error-banner">{error}</div>}
+                {error && <div className="error-banner" id="login-error">{error}</div>}
 
-                <form onSubmit={handleSubmit}>
+                <form onSubmit={handleSubmit} id="login-form">
                     <div className="form-group">
                         <label className="form-label">Email</label>
                         <input
                             className="form-input"
+                            id="login-email"
                             type="email"
                             placeholder="you@example.com"
                             value={email}
@@ -61,6 +56,7 @@ export default function Login() {
                         <label className="form-label">Password</label>
                         <input
                             className="form-input"
+                            id="login-password"
                             type="password"
                             placeholder="••••••••"
                             value={password}
@@ -68,7 +64,12 @@ export default function Login() {
                             required
                         />
                     </div>
-                    <button className="btn-primary" type="submit" disabled={loading}>
+                    <button
+                        className="btn-primary"
+                        type="submit"
+                        disabled={loading}
+                        id="login-submit"
+                    >
                         {loading ? "Signing in…" : "Sign In"}
                     </button>
                 </form>

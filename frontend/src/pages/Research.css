@@ -1,0 +1,107 @@
+/* ════════════════════════════════════════════════════════
+   RESEARCH PAGE STYLES
+   ════════════════════════════════════════════════════════ */
+
+.research-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+/* ── Pie Chart Row ─────────────────────────────────────── */
+
+.pie-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.pie-section {
+    text-align: center;
+}
+
+.pie-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+}
+
+/* ── Tools ─────────────────────────────────────────────── */
+
+.tool-desc {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-bottom: 16px;
+    line-height: 1.5;
+}
+
+.tool-controls {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+}
+
+.tool-controls .form-input {
+    max-width: 200px;
+}
+
+.custom-inputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.custom-inputs .form-group:last-child {
+    grid-column: 1 / -1;
+}
+
+/* ── Generated Result ──────────────────────────────────── */
+
+.gen-result {
+    margin-top: 16px;
+    padding: 16px;
+    background: var(--bg-glass);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    animation: slideDown 0.3s ease;
+}
+
+.gen-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+    font-size: 13px;
+}
+
+.gen-row span:first-child {
+    color: var(--text-muted);
+}
+
+.gen-row strong {
+    color: var(--text-primary);
+}
+
+@media (max-width: 768px) {
+    .research-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .pie-row {
+        grid-template-columns: 1fr;
+    }
+
+    .tool-controls {
+        flex-direction: column;
+    }
+
+    .tool-controls .form-input {
+        max-width: 100%;
+    }
+
+    .custom-inputs {
+        grid-template-columns: 1fr;
+    }
+}

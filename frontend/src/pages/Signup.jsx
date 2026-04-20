@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-
-const API = "http://localhost:8000";
+import { signupUser } from "../api";
 
 function validatePassword(pw) {
     const errors = [];
@@ -42,29 +41,16 @@ export default function Signup() {
         setError("");
         setLoading(true);
         try {
-            const res = await fetch(`${API}/signup`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    username: form.username,
-                    email: form.email,
-                    password: form.password,
-                    confirm_password: form.confirmPassword,
-                }),
-            });
-            const data = await res.json();
-            if (!res.ok) {
-                const msg =
-                    data.detail?.map?.((e) => e.msg).join(", ") ||
-                    data.detail ||
-                    "Signup failed";
-                setError(msg);
-            } else {
-                setSuccess("Account created! Redirecting to login…");
-                setTimeout(() => navigate("/login"), 1500);
-            }
-        } catch {
-            setError("Unable to connect to server");
+            await signupUser(
+                form.username,
+                form.email,
+                form.password,
+                form.confirmPassword
+            );
+            setSuccess("Account created! Redirecting to login…");
+            setTimeout(() => navigate("/login"), 1500);
+        } catch (err) {
+            setError(err.message || "Unable to connect to server");
         } finally {
             setLoading(false);
         }
@@ -72,22 +58,28 @@ export default function Signup() {
 
     return (
         <div className="auth-page">
+            <div className="animated-bg">
+                <div className="orb"></div>
+                <div className="orb"></div>
+                <div className="orb"></div>
+            </div>
+
             <div className="auth-card">
                 <span className="auth-logo">🐎</span>
                 <h1 className="auth-title">Create account</h1>
-                <p className="auth-subtitle">Join Horse Survival Monitor</p>
+                <p className="auth-subtitle">Join EquiWatch Management System</p>
 
-                {error && <div className="error-banner">{error}</div>}
-                {success && <div className="success-banner">{success}</div>}
+                {error && <div className="error-banner" id="signup-error">{error}</div>}
+                {success && <div className="success-banner" id="signup-success">{success}</div>}
 
-                <form onSubmit={handleSubmit}>
+                <form onSubmit={handleSubmit} id="signup-form">
                     <div className="form-group">
                         <label className="form-label">Username</label>
                         <input
-                            className={`form-input ${form.username.length > 0 && !usernameOk ? "error" : ""
-                                }`}
+                            className={`form-input ${form.username.length > 0 && !usernameOk ? "error" : ""}`}
+                            id="signup-username"
                             type="text"
-                            placeholder="atleast 3 characters"
+                            placeholder="At least 3 characters"
                             value={form.username}
                             onChange={set("username")}
                             required
@@ -104,6 +96,7 @@ export default function Signup() {
                         <label className="form-label">Email</label>
                         <input
                             className="form-input"
+                            id="signup-email"
                             type="email"
                             placeholder="you@example.com"
                             value={form.email}
@@ -115,8 +108,8 @@ export default function Signup() {
                     <div className="form-group">
                         <label className="form-label">Password</label>
                         <input
-                            className={`form-input ${form.password.length > 0 && pwErrors.length > 0 ? "error" : ""
-                                }`}
+                            className={`form-input ${form.password.length > 0 && pwErrors.length > 0 ? "error" : ""}`}
+                            id="signup-password"
                             type="password"
                             placeholder="••••••••"
                             value={form.password}
@@ -136,10 +129,8 @@ export default function Signup() {
                     <div className="form-group">
                         <label className="form-label">Confirm Password</label>
                         <input
-                            className={`form-input ${form.confirmPassword.length > 0 && !passwordsMatch
-                                    ? "error"
-                                    : ""
-                                }`}
+                            className={`form-input ${form.confirmPassword.length > 0 && !passwordsMatch ? "error" : ""}`}
+                            id="signup-confirm-password"
                             type="password"
                             placeholder="••••••••"
                             value={form.confirmPassword}
@@ -154,7 +145,12 @@ export default function Signup() {
                         )}
                     </div>
 
-                    <button className="btn-primary" type="submit" disabled={!isValid || loading}>
+                    <button
+                        className="btn-primary"
+                        type="submit"
+                        disabled={!isValid || loading}
+                        id="signup-submit"
+                    >
                         {loading ? "Creating account…" : "Create Account"}
                     </button>
                 </form>

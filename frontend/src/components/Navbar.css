@@ -1,34 +1,41 @@
+/* ── Navbar ─────────────────────────────────────────────── */
+
 .navbar {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
-    height: 58px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
+    height: 60px;
+    background: rgba(10, 14, 26, 0.80);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border-subtle);
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 0 28px;
     z-index: 100;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
 }
 
 .navbar-brand {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 10px;
 }
 
 .navbar-icon {
-    font-size: 20px;
+    font-size: 22px;
+    filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.3));
 }
 
 .navbar-title {
-    font-size: 16px;
-    font-weight: 700;
-    color: var(--text-primary);
-    white-space: nowrap;
+    font-size: 17px;
+    font-weight: 800;
+    background: var(--gradient-accent);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: -0.3px;
 }
 
 .navbar-center {
@@ -36,20 +43,38 @@
     gap: 4px;
 }
 
-.navbar-link {
+.nav-link {
     font-size: 13px;
     font-weight: 500;
-    color: var(--text-secondary);
-    padding: 5px 12px;
+    color: var(--text-muted);
+    padding: 6px 16px;
     border-radius: var(--radius-sm);
-    transition: background var(--transition), color var(--transition);
-    cursor: pointer;
+    text-decoration: none;
+    transition: all var(--transition-fast);
+    position: relative;
 }
 
-.navbar-link.active,
-.navbar-link:hover {
-    background: var(--accent-light);
+.nav-link:hover {
+    color: var(--text-secondary);
+    background: var(--bg-glass);
+    text-decoration: none;
+}
+
+.nav-link.active {
     color: var(--accent);
+    background: var(--accent-light);
+}
+
+.nav-link.active::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 20px;
+    height: 2px;
+    background: var(--accent);
+    border-radius: 1px;
 }
 
 .navbar-right {
@@ -58,51 +83,63 @@
     gap: 12px;
 }
 
-.navbar-user {
+.user-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px 4px 4px;
+    border-radius: var(--radius-full);
+    background: var(--bg-glass);
+    border: 1px solid var(--border-subtle);
+}
+
+.user-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--gradient-accent);
+    color: var(--text-inverse);
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.user-name {
     font-size: 13px;
     font-weight: 500;
     color: var(--text-secondary);
-    padding: 0 2px;
-}
-
-.model-selector-wrap {
-    display: flex;
-    align-items: center;
-}
-
-.model-select {
-    padding: 7px 12px;
-    border: 1.5px solid var(--border);
-    border-radius: var(--radius-sm);
-    font-size: 13px;
-    font-family: inherit;
-    color: var(--text-primary);
-    background: var(--surface);
-    cursor: pointer;
-    outline: none;
-    transition: border-color var(--transition);
-}
-
-.model-select:focus,
-.model-select:hover {
-    border-color: var(--accent);
 }
 
 .logout-btn {
-    padding: 7px 16px;
-    border: 1.5px solid var(--border);
-    border-radius: var(--radius-sm);
-    font-size: 13px;
-    font-weight: 500;
-    font-family: inherit;
-    color: var(--text-secondary);
-    background: var(--surface);
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--border-default);
+    background: var(--bg-glass);
+    color: var(--text-muted);
     cursor: pointer;
-    transition: background var(--transition), color var(--transition), border-color var(--transition);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition-fast);
 }
 
 .logout-btn:hover {
-    background: var(--red-light);
+    background: var(--red-bg);
     color: var(--red);
-    border-color: #fca5a5;
+    border-color: var(--red-border);
+}
+
+@media (max-width: 640px) {
+    .navbar {
+        padding: 0 16px;
+    }
+    .user-name {
+        display: none;
+    }
+    .navbar-title {
+        font-size: 15px;
+    }
 }

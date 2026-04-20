@@ -1,44 +1,57 @@
+import { NavLink, useNavigate } from "react-router-dom";
+import { logout } from "../api";
+import { HiOutlineLogout } from "react-icons/hi";
 import "./Navbar.css";
 
-const MODEL_LABELS = {
-    random_forest: "Random Forest",
-    logistic_regression: "Logistic Regression",
-    svm: "SVM",
-};
+export default function Navbar() {
+    const navigate = useNavigate();
+    const username = localStorage.getItem("username") || "";
 
-export default function Navbar({ selectedModel, onModelChange, onLogout, username }) {
+    const handleLogout = () => {
+        logout();
+        navigate("/login");
+    };
+
+    const initial = username ? username.charAt(0).toUpperCase() : "U";
+
     return (
-        <nav className="navbar">
+        <nav className="navbar" id="main-nav">
             <div className="navbar-brand">
                 <span className="navbar-icon">🐎</span>
-                <span className="navbar-title">Horse Survival Monitor</span>
+                <span className="navbar-title">EquiWatch</span>
             </div>
 
             <div className="navbar-center">
-                <span className="navbar-link active">Dashboard</span>
+                <NavLink
+                    to="/dashboard"
+                    className={({ isActive }) =>
+                        `nav-link ${isActive ? "active" : ""}`
+                    }
+                >
+                    Dashboard
+                </NavLink>
+                <NavLink
+                    to="/research"
+                    className={({ isActive }) =>
+                        `nav-link ${isActive ? "active" : ""}`
+                    }
+                >
+                    Research
+                </NavLink>
             </div>
 
             <div className="navbar-right">
-                <div className="model-selector-wrap">
-                    <select
-                        className="model-select"
-                        value={selectedModel}
-                        onChange={(e) => onModelChange(e.target.value)}
-                    >
-                        {Object.entries(MODEL_LABELS).map(([key, label]) => (
-                            <option key={key} value={key}>
-                                {label}
-                            </option>
-                        ))}
-                    </select>
+                <div className="user-chip">
+                    <span className="user-avatar">{initial}</span>
+                    <span className="user-name">{username}</span>
                 </div>
-
-                {username && (
-                    <span className="navbar-user">Hi, {username}</span>
-                )}
-
-                <button className="logout-btn" onClick={onLogout}>
-                    Logout
+                <button
+                    className="logout-btn"
+                    onClick={handleLogout}
+                    title="Logout"
+                    id="logout-btn"
+                >
+                    <HiOutlineLogout size={18} />
                 </button>
             </div>
         </nav>

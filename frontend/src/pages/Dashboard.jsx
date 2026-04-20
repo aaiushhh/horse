@@ -1,301 +1,333 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { HiPlus, HiOutlineRefresh, HiOutlineTrash, HiOutlineChevronRight } from "react-icons/hi";
 import Navbar from "../components/Navbar";
-import Card from "../components/Card";
+import api from "../api";
 import "./Dashboard.css";
 
-const API = "http://localhost:8000";
+const BREEDS = [
+    "Thoroughbred", "Arabian", "Quarter Horse", "Appaloosa",
+    "Morgan", "Paint Horse", "Friesian", "Clydesdale",
+    "Mustang", "Andalusian", "Warmblood", "Standardbred",
+    "Shetland Pony", "Percheron", "Hanoverian", "Other"
+];
 
-const MODEL_LABELS = {
-    random_forest: "Random Forest",
-    logistic_regression: "Logistic Regression",
-    svm: "SVM",
-};
+const COLORS = [
+    "Bay", "Chestnut", "Black", "Gray", "Palomino",
+    "Buckskin", "Roan", "Pinto", "White", "Dun", "Other"
+];
 
-function getStatusStyle(status) {
-    if (status === "STABLE") return { color: "#16a34a", bg: "#dcfce7", border: "#86efac" };
-    if (status === "CRITICAL") return { color: "#d97706", bg: "#fef3c7", border: "#fcd34d" };
-    return { color: "#dc2626", bg: "#fee2e2", border: "#fca5a5" };
+function getStatusClass(status) {
+    if (!status) return "status-unknown";
+    const s = status.toLowerCase();
+    if (s === "stable") return "status-stable";
+    if (s === "critical") return "status-critical";
+    if (s === "danger") return "status-danger";
+    return "status-unknown";
 }
 
-function authFetch(url) {
-    const token = localStorage.getItem("token");
-    return fetch(url, {
-        headers: { Authorization: `Bearer ${token}` },
-    });
+function timeAgo(dateStr) {
+    if (!dateStr) return "Never";
+    const d = new Date(dateStr);
+    const diff = (Date.now() - d.getTime()) / 1000;
+    if (diff < 60) return "Just now";
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+    return `${Math.floor(diff / 86400)}d ago`;
 }
 
 export default function Dashboard() {
     const navigate = useNavigate();
-    const username = localStorage.getItem("username") || "";
-    const [selectedModel, setSelectedModel] = useState("random_forest");
-    const [stats, setStats] = useState(null);
-    const [metrics, setMetrics] = useState(null);
-    const [history, setHistory] = useState([]);
-    const [running, setRunning] = useState(false);
-    const intervalRef = useRef(null);
-    const tableEndRef = useRef(null);
-    const canvasRef = useRef(null);
+    const [horses, setHorses] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [showModal, setShowModal] = useState(false);
+    const [monitoringId, setMonitoringId] = useState(null);
+    const [form, setForm] = useState({
+        name: "", breed: "Thoroughbred", age: "", weight_kg: "", color: "Bay", notes: ""
+    });
+    const [formError, setFormError] = useState("");
+    const [submitLoading, setSubmitLoading] = useState(false);
 
-    // Redirect if no token
-    useEffect(() => {
-        if (!localStorage.getItem("token")) navigate("/login");
-    }, [navigate]);
-
-    // Fetch stats
-    useEffect(() => {
-        authFetch(`${API}/stats`)
-            .then((res) => {
-                if (res.status === 401) { navigate("/login"); return null; }
-                return res.json();
-            })
-            .then((data) => data && setStats(data))
-            .catch((err) => console.error("Stats error:", err));
-    }, [navigate]);
-
-    // Auto-scroll
-    useEffect(() => {
-        tableEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, [history]);
-
-    // Pulse chart
-    useEffect(() => {
-        const canvas = canvasRef.current;
-        if (!canvas || history.length === 0) return;
-        const ctx = canvas.getContext("2d");
-        const w = canvas.width;
-        const h = canvas.height;
-        const pad = 30;
-        ctx.clearRect(0, 0, w, h);
-        ctx.fillStyle = "#fafbff";
-        ctx.fillRect(0, 0, w, h);
-        const pulses = history.map((r) => r.pulse);
-        const minP = Math.min(...pulses) - 5;
-        const maxP = Math.max(...pulses) + 5;
-        const range = maxP - minP || 1;
-        const pts = pulses.map((p, i) => ({
-            x: pad + (i / Math.max(pulses.length - 1, 1)) * (w - pad * 2),
-            y: h - pad - ((p - minP) / range) * (h - pad * 2),
-        }));
-        // Grid
-        ctx.strokeStyle = "#e8eaf0";
-        ctx.lineWidth = 1;
-        for (let i = 0; i <= 4; i++) {
-            const y = pad + (i / 4) * (h - pad * 2);
-            ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(w - pad, y); ctx.stroke();
+    const fetchHorses = async () => {
+        try {
+            const data = await api.get("/api/horses");
+            setHorses(data);
+        } catch (err) {
+            console.error("Failed to fetch horses:", err);
+        } finally {
+            setLoading(false);
         }
-        // Fill
-        ctx.beginPath();
-        pts.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
-        ctx.lineTo(pts[pts.length - 1].x, h - pad);
-        ctx.lineTo(pts[0].x, h - pad);
-        ctx.closePath();
-        ctx.fillStyle = "rgba(79, 110, 247, 0.07)";
-        ctx.fill();
-        // Line
-        ctx.strokeStyle = "#4f6ef7";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        pts.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
-        ctx.stroke();
-        // Dots
-        pts.forEach((pt) => {
-            ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
-            ctx.fillStyle = "#4f6ef7"; ctx.fill();
-        });
-        // Labels
-        ctx.fillStyle = "#9ca3af"; ctx.font = "11px Inter, sans-serif"; ctx.textAlign = "right";
-        for (let i = 0; i <= 4; i++) {
-            const val = Math.round(maxP - (i / 4) * range);
-            const y = pad + (i / 4) * (h - pad * 2);
-            ctx.fillText(val, pad - 5, y + 4);
-        }
-    }, [history]);
-
-    // Polling
-    useEffect(() => {
-        if (running) {
-            const poll = () =>
-                authFetch(`${API}/monitor?model=${selectedModel}`)
-                    .then((res) => {
-                        if (res.status === 401) { setRunning(false); navigate("/login"); return null; }
-                        return res.json();
-                    })
-                    .then((data) => {
-                        if (!data) return;
-                        setMetrics(data);
-                        setHistory((prev) => [...prev, data]);
-                    })
-                    .catch(console.error);
-            poll();
-            intervalRef.current = setInterval(poll, 2000);
-        } else {
-            clearInterval(intervalRef.current);
-        }
-        return () => clearInterval(intervalRef.current);
-    }, [running, selectedModel, navigate]);
-
-    const handleLogout = () => {
-        localStorage.removeItem("token");
-        localStorage.removeItem("username");
-        navigate("/login");
     };
 
-    const handleClear = () => { setHistory([]); setMetrics(null); };
+    useEffect(() => { fetchHorses(); }, []);
+
+    const handleAddHorse = async (e) => {
+        e.preventDefault();
+        setFormError("");
+        setSubmitLoading(true);
+        try {
+            await api.post("/api/horses", {
+                name: form.name,
+                breed: form.breed,
+                age: parseInt(form.age),
+                weight_kg: parseFloat(form.weight_kg),
+                color: form.color,
+                notes: form.notes,
+            });
+            setShowModal(false);
+            setForm({ name: "", breed: "Thoroughbred", age: "", weight_kg: "", color: "Bay", notes: "" });
+            fetchHorses();
+        } catch (err) {
+            setFormError(err.message);
+        } finally {
+            setSubmitLoading(false);
+        }
+    };
+
+    const handleQuickMonitor = async (horseId) => {
+        setMonitoringId(horseId);
+        try {
+            await api.post(`/api/horses/${horseId}/monitor?model=random_forest`);
+            fetchHorses();
+        } catch (err) {
+            console.error("Monitor error:", err);
+        } finally {
+            setMonitoringId(null);
+        }
+    };
+
+    const handleDelete = async (horseId) => {
+        if (!confirm("Are you sure you want to remove this horse?")) return;
+        try {
+            await api.del(`/api/horses/${horseId}`);
+            fetchHorses();
+        } catch (err) {
+            console.error("Delete error:", err);
+        }
+    };
+
+    // Stats
+    const total = horses.length;
+    const stable = horses.filter(h => h.health_status === "stable").length;
+    const critical = horses.filter(h => h.health_status === "critical").length;
+    const danger = horses.filter(h => h.health_status === "danger").length;
 
     return (
         <div className="dashboard-page">
-            <Navbar
-                selectedModel={selectedModel}
-                onModelChange={(m) => setSelectedModel(m)}
-                onLogout={handleLogout}
-                username={username}
-            />
+            <Navbar />
 
-            <div className="dashboard-container">
-                {/* Live Metrics */}
-                <Card title="Live Metrics" icon="💓">
-                    <div className="metrics-grid">
-                        <div className="metric-item">
-                            <span className="metric-label">Pulse</span>
-                            <span className="metric-value">{metrics ? `${metrics.pulse} bpm` : "—"}</span>
-                        </div>
-                        <div className="metric-item">
-                            <span className="metric-label">Temperature</span>
-                            <span className="metric-value">{metrics ? `${metrics.temperature} °C` : "—"}</span>
-                        </div>
-                        <div className="metric-item">
-                            <span className="metric-label">Prediction</span>
-                            <span className="metric-value capitalize">{metrics ? metrics.prediction : "—"}</span>
-                        </div>
-                        <div className="metric-item">
-                            <span className="metric-label">Status</span>
-                            {metrics ? (
-                                <span
-                                    className="status-badge"
-                                    style={{
-                                        color: getStatusStyle(metrics.status).color,
-                                        background: getStatusStyle(metrics.status).bg,
-                                        border: `1px solid ${getStatusStyle(metrics.status).border}`,
-                                    }}
-                                >
-                                    {metrics.status}
-                                </span>
-                            ) : (
-                                <span className="metric-value">—</span>
-                            )}
-                        </div>
-                        <div className="metric-item">
-                            <span className="metric-label">Active Model</span>
-                            <span className="model-chip">{metrics ? MODEL_LABELS[metrics.model_used] : "—"}</span>
-                        </div>
-                        <div className="metric-item">
-                            <span className="metric-label">Model Accuracy</span>
-                            <span className="metric-value accent">
-                                {metrics ? `${metrics.accuracy}%` : "—"}
-                            </span>
-                        </div>
+            <div className="page-container">
+                <div className="page-header animate-in">
+                    <div>
+                        <h1 className="page-title">My Horses</h1>
+                        <p className="page-subtitle">Manage and monitor your horses' health</p>
                     </div>
-                </Card>
-
-                {/* Dataset Stats */}
-                <Card title="Dataset Statistics" icon="📊">
-                    {stats ? (
-                        <div className="stats-grid">
-                            <div className="stat-item">
-                                <span className="stat-number">{stats.total}</span>
-                                <span className="stat-label">Total Cases</span>
-                            </div>
-                            <div className="stat-item">
-                                <span className="stat-number green">{stats.lived}</span>
-                                <span className="stat-label">Lived</span>
-                            </div>
-                            <div className="stat-item">
-                                <span className="stat-number red">{stats.died}</span>
-                                <span className="stat-label">Died</span>
-                            </div>
-                            <div className="stat-item">
-                                <span className="stat-number orange">{stats.euthanized}</span>
-                                <span className="stat-label">Euthanized</span>
-                            </div>
-                        </div>
-                    ) : (
-                        <p className="loading-text">Loading statistics…</p>
-                    )}
-                </Card>
-
-                {/* Pulse Chart */}
-                <Card title="Pulse Trend" icon="📈">
-                    <canvas ref={canvasRef} width={700} height={180} className="chart-canvas" />
-                    {history.length === 0 && (
-                        <p className="chart-empty">Start monitoring to see the pulse trend</p>
-                    )}
-                </Card>
-
-                {/* Controls */}
-                <div className="controls-row">
-                    <button className="ctrl-btn start" onClick={() => setRunning(true)} disabled={running}>
-                        ▶ Start
-                    </button>
-                    <button className="ctrl-btn stop" onClick={() => setRunning(false)} disabled={!running}>
-                        ■ Stop
-                    </button>
-                    <button className="ctrl-btn clear" onClick={handleClear}>
-                        ✕ Clear
+                    <button
+                        className="btn-accent btn-icon"
+                        onClick={() => setShowModal(true)}
+                        id="add-horse-btn"
+                    >
+                        <HiPlus size={16} /> Add Horse
                     </button>
                 </div>
 
-                {/* History Table */}
-                <Card title="Monitoring History" icon="📋">
-                    <div className="table-wrap">
-                        <table className="history-table">
-                            <thead>
-                                <tr>
-                                    <th>#</th>
-                                    <th>Pulse</th>
-                                    <th>Temp</th>
-                                    <th>Prediction</th>
-                                    <th>Status</th>
-                                    <th>Model</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {history.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={6} className="table-empty">No data yet — press Start</td>
-                                    </tr>
-                                ) : (
-                                    history.map((row, i) => {
-                                        const st = getStatusStyle(row.status);
-                                        return (
-                                            <tr key={i}>
-                                                <td className="muted">{i + 1}</td>
-                                                <td>{row.pulse}</td>
-                                                <td>{row.temperature} °C</td>
-                                                <td className="capitalize">{row.prediction}</td>
-                                                <td>
-                                                    <span
-                                                        className="status-badge small"
-                                                        style={{
-                                                            color: st.color,
-                                                            background: st.bg,
-                                                            border: `1px solid ${st.border}`,
-                                                        }}
-                                                    >
-                                                        {row.status}
-                                                    </span>
-                                                </td>
-                                                <td className="muted">{MODEL_LABELS[row.model_used] || row.model_used}</td>
-                                            </tr>
-                                        );
-                                    })
-                                )}
-                                <tr ref={tableEndRef} />
-                            </tbody>
-                        </table>
+                {/* Stat cards */}
+                <div className="stats-row animate-in">
+                    <div className="stat-card">
+                        <div className="stat-label">Total Horses</div>
+                        <div className="stat-value accent">{total}</div>
                     </div>
-                </Card>
+                    <div className="stat-card">
+                        <div className="stat-label">Stable</div>
+                        <div className="stat-value green">{stable}</div>
+                    </div>
+                    <div className="stat-card">
+                        <div className="stat-label">Critical</div>
+                        <div className="stat-value amber">{critical}</div>
+                    </div>
+                    <div className="stat-card">
+                        <div className="stat-label">At Risk</div>
+                        <div className="stat-value red">{danger}</div>
+                    </div>
+                </div>
+
+                {/* Horse grid */}
+                {loading ? (
+                    <div className="empty-state">
+                        <p>Loading horses…</p>
+                    </div>
+                ) : horses.length === 0 ? (
+                    <div className="empty-state glass-card animate-in">
+                        <div className="empty-icon">🐴</div>
+                        <h3>No horses yet</h3>
+                        <p>Add your first horse to start monitoring their health with AI-powered predictions.</p>
+                        <button
+                            className="btn-accent btn-icon"
+                            onClick={() => setShowModal(true)}
+                        >
+                            <HiPlus size={16} /> Add Your First Horse
+                        </button>
+                    </div>
+                ) : (
+                    <div className="cards-grid animate-in">
+                        {horses.map((horse) => (
+                            <div className="horse-card glass-card" key={horse.id}>
+                                <div className="horse-card-header">
+                                    <div className="horse-card-info">
+                                        <div className="horse-card-id">{horse.horse_id}</div>
+                                        <h3 className="horse-card-name">{horse.name}</h3>
+                                        <div className="horse-card-meta">
+                                            {horse.breed} · {horse.age}yo · {horse.weight_kg}kg
+                                        </div>
+                                    </div>
+                                    <span className={`status-badge ${getStatusClass(horse.health_status)}`}>
+                                        {horse.health_status || "unknown"}
+                                    </span>
+                                </div>
+
+                                <div className="horse-card-footer">
+                                    <span className="horse-card-checked">
+                                        {timeAgo(horse.last_checked)}
+                                    </span>
+                                    <div className="horse-card-actions">
+                                        <button
+                                            className="btn-action monitor"
+                                            onClick={(e) => { e.stopPropagation(); handleQuickMonitor(horse.horse_id); }}
+                                            disabled={monitoringId === horse.horse_id}
+                                            title="Quick Monitor"
+                                        >
+                                            <HiOutlineRefresh size={15} className={monitoringId === horse.horse_id ? "spin" : ""} />
+                                        </button>
+                                        <button
+                                            className="btn-action delete"
+                                            onClick={(e) => { e.stopPropagation(); handleDelete(horse.horse_id); }}
+                                            title="Delete"
+                                        >
+                                            <HiOutlineTrash size={15} />
+                                        </button>
+                                        <button
+                                            className="btn-action detail"
+                                            onClick={() => navigate(`/horses/${horse.horse_id}`)}
+                                            title="View Details"
+                                        >
+                                            <HiOutlineChevronRight size={15} />
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
             </div>
+
+            {/* Add Horse Modal */}
+            {showModal && (
+                <div className="modal-overlay" onClick={() => setShowModal(false)}>
+                    <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h2 className="modal-title">Add New Horse</h2>
+                            <button className="modal-close" onClick={() => setShowModal(false)}>×</button>
+                        </div>
+
+                        {formError && <div className="error-banner">{formError}</div>}
+
+                        <form onSubmit={handleAddHorse} id="add-horse-form">
+                            <div className="form-group">
+                                <label className="form-label">Name</label>
+                                <input
+                                    className="form-input"
+                                    id="horse-name"
+                                    type="text"
+                                    placeholder="e.g. Thunder"
+                                    value={form.name}
+                                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                                    required
+                                    autoFocus
+                                />
+                            </div>
+
+                            <div className="form-row">
+                                <div className="form-group">
+                                    <label className="form-label">Breed</label>
+                                    <select
+                                        className="form-input"
+                                        id="horse-breed"
+                                        value={form.breed}
+                                        onChange={(e) => setForm({ ...form, breed: e.target.value })}
+                                    >
+                                        {BREEDS.map(b => <option key={b} value={b}>{b}</option>)}
+                                    </select>
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Color</label>
+                                    <select
+                                        className="form-input"
+                                        id="horse-color"
+                                        value={form.color}
+                                        onChange={(e) => setForm({ ...form, color: e.target.value })}
+                                    >
+                                        {COLORS.map(c => <option key={c} value={c}>{c}</option>)}
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div className="form-row">
+                                <div className="form-group">
+                                    <label className="form-label">Age (years)</label>
+                                    <input
+                                        className="form-input"
+                                        id="horse-age"
+                                        type="number"
+                                        min="0"
+                                        max="50"
+                                        placeholder="5"
+                                        value={form.age}
+                                        onChange={(e) => setForm({ ...form, age: e.target.value })}
+                                        required
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Weight (kg)</label>
+                                    <input
+                                        className="form-input"
+                                        id="horse-weight"
+                                        type="number"
+                                        min="50"
+                                        max="1500"
+                                        step="0.1"
+                                        placeholder="480"
+                                        value={form.weight_kg}
+                                        onChange={(e) => setForm({ ...form, weight_kg: e.target.value })}
+                                        required
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="form-group">
+                                <label className="form-label">Notes (optional)</label>
+                                <input
+                                    className="form-input"
+                                    id="horse-notes"
+                                    type="text"
+                                    placeholder="Any additional notes…"
+                                    value={form.notes}
+                                    onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                                />
+                            </div>
+
+                            <div className="modal-actions">
+                                <button type="button" className="btn-secondary" onClick={() => setShowModal(false)}>
+                                    Cancel
+                                </button>
+                                <button type="submit" className="btn-accent btn-icon" disabled={submitLoading}>
+                                    <HiPlus size={16} />
+                                    {submitLoading ? "Adding…" : "Add Horse"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
