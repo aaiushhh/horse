@@ -1,0 +1,33 @@
+# ── Render Blueprint (Infrastructure as Code) ────────────
+# https://render.com/docs/blueprint-spec
+#
+# To deploy:  Push this file to the repo, then go to
+# https://dashboard.render.com/blueprints → New Blueprint Instance
+# and connect the aaiushhh/horse repository.
+
+services:
+  # ── FastAPI Backend ────────────────────────────────────
+  - type: web
+    name: equiwatch-backend
+    runtime: python
+    region: oregon
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: MONGO_URI
+        sync: false          # will prompt you to fill in on first deploy
+      - key: DB_NAME
+        value: horse_management
+      - key: SECRET_KEY
+        generateValue: true  # Render auto-generates a secure random string
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "1440"
+      - key: CORS_ORIGINS
+        sync: false          # set to your Vercel URL after first deploy
+      - key: RATE_LIMIT
+        value: "30/minute"
+      - key: PYTHON_VERSION
+        value: "3.11.12"
